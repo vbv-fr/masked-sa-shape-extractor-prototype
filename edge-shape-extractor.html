@@ -214,7 +214,7 @@ var MP = window.MaskedProto;
 var Q = new URLSearchParams(location.search);
 var IN_SHELL = MP.inShell();
 var MODE = Q.get('mode') === 'today' ? 'today' : 'after';
-var STATE = Q.get('state') === 'missing-mask' ? 'missing-mask' : 'editor';
+var STATE = 'editor';
 var SCROLL = Q.get('scroll') || 'module';
 if (navigator.webdriver) document.documentElement.classList.add('no-anim');
 
@@ -223,8 +223,8 @@ function area() { return (S.areas && S.areas[S.baseArea]) || MP.defaults.areas.m
 function isAfter() { return MODE === 'after'; }
 /* After, editor: the base area's mask is drawn and Generate Shape fits on the masked pixels. */
 function maskShown() { return isAfter() && STATE === 'editor'; }
-/* After, mask picture missing: no mask, inline warning, Generate Shape disabled. */
-function maskMissing() { return isAfter() && STATE === 'missing-mask'; }
+/* (no missing-mask state: the mask picture always ships with the instance) */
+function maskMissing() { return false; }
 
 /* =========================================================================
  * Real copy and constants (shape-emc/shapeExtractorUtils.js)
@@ -446,7 +446,6 @@ function renderCard() {
   if (open) {
     h += '<div class="card-b">'
       + '<div class="ro-grid">' + readOnlyField('Shape', 'Circle') + readOnlyField('Shape Name', sh.name) + readOnlyField('Mode', sh.mode === 'segmentation' ? 'Segment / Mat (Class Mask)' : 'Direct (Image / SA)') + '</div>'
-      + (maskMissing() ? '<div class="emc-warn" id="maskWarn">The mask picture of ' + esc(area().name) + ' is missing. Upload the instance again.</div>' : '')
       + '<div class="gen" id="genBlock">' + renderGenerateBlock() + '</div>'
       + '<div class="units">'
       + '<div>' + sectionHeading('Circle Coordinates') + '<div class="g2">'
@@ -526,7 +525,7 @@ function shownImage() {
   return IMG_CACHE[m];
 }
 function fitPixels() {
-  // Today (and the missing-mask case): the master's raw pixels. After: the base area's masked pixels, black outside it.
+  // Today: the master's raw pixels. After: the base area's masked pixels, black outside it.
   return maskShown() ? MP.areaCanvas(SCENE, { mode: area().mode, crop: false, outsideBlack: true }) : MP.areaCanvas(SCENE, { mode: null, crop: false });
 }
 var POLARITY_TO_FIT = { both: 'both', light_to_dark: 'lightToDark', dark_to_light: 'darkToLight' };
@@ -737,7 +736,6 @@ function doSave() {
   App.initialSig = signature(App.shape);
   toast('success', 'Changes saved');
   renderFooter();
-  if (STATE === 'editor') MP.nav('edge-se-missing');
 }
 function doReset() {
   App.shape = freshShape();
