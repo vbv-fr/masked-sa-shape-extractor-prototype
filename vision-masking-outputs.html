@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Module Configuration – Masking · Module Outputs</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+<!--
+  Step vision-masking-outputs: Frinks Vision → Bracket Inspection → Recipe Management → Variant A / Capture 1 →
+  Module Configuration (Inspection Workflow) → MSK_1 opened on "Module Outputs".
+  Built from frinksvision-frontend main 5d062ec:
+  - chrome: shared/layouts/project sidebar (80px rail), shared/layouts/main/heading.tsx, shared/ui/Breadcrumb.tsx,
+    module-configuration/index.tsx + index.css (footer, compact ProgressBar, Actions toolbar), tailwind.config.js colours
+  - workflow: moduleWorkflow/index.tsx (module-section 1018-1050 tiles, konva-section 620rem vs 7000px stage, solve() 372-445,
+    stage start 490-506, + button and arrows 1180-1290), moduleWorkflow/index.css, moduleNode.tsx, MaskThumbnail.tsx
+  - panel: moduleWorkflow/selectedModule.tsx 3612-3931 (header, stepper, Back/Finish), configuredModuleEditState.ts,
+    masking-module/{index,outputs,steps}.tsx, shared/ui/{Checkbox,Button}.tsx, search-area-module/outputs.tsx:28 (locked tick)
+  Modes (?mode=): today | after (default). Single state: default.
+-->
+<style>
+/* ---- Tailwind preflight (subset) + src/index.css ---- */
+*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}
+html,body{font-size:16px;height:100vh;width:100vw;overflow-y:hidden;color:black;margin:0}
+@media (max-width:1281px){*{font-size:96%}}
+:root{font-family:'Outfit',sans-serif;font-optical-sizing:auto;line-height:1.5;font-weight:400;font-style:normal;color-scheme:light;
+  font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body{background:#fff;line-height:inherit}
+p,h1,h2,h3{margin:0}
+ul{list-style:none;margin:0;padding:0}
+img,svg,canvas{display:block;vertical-align:middle}
+button,select{font-family:inherit;font-size:100%;font-weight:inherit;line-height:inherit;color:inherit;margin:0;padding:0;background:transparent;text-transform:none}
+button{cursor:pointer}
+a{color:inherit;text-decoration:inherit}
+
+/* ---- project rail (shared/layouts/project/sidebar.tsx) ---- */
+.rail{position:fixed;left:0;top:0;z-index:9999;display:flex;height:100vh;width:80px;flex-direction:column;align-items:center;border-right:1px solid #d1d5db;background:#1e1c1c;padding:24px 8px;box-shadow:0 4px 6px -1px rgb(0 0 0/.1),0 2px 4px -2px rgb(0 0 0/.1)}
+.rail .logo{margin:12px 0 40px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer}
+.rail .logo span{display:block;width:58px}
+.rail .logo svg{width:100%;height:58px;display:block}
+.rail ul{margin-top:32px;display:flex;width:100%;flex-direction:column;gap:8px}
+.rail li{position:relative}
+.rail a{display:flex;width:100%;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;padding:8px 0;color:#fff;cursor:pointer;transition:all .3s}
+.rail a.active,.rail a:hover{background:rgba(255,255,255,.2)}
+.rail .r-tip{position:absolute;left:100%;top:50%;transform:translate(-4px,-50%);margin-left:12px;z-index:50;padding:6px 10px;font-size:12px;line-height:16px;font-weight:600;color:#fff;background:#ff4301;border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);opacity:0;transition:all .3s;pointer-events:none;width:max-content;max-width:200px;white-space:normal}
+.rail .r-tip::before{content:'';position:absolute;top:50%;transform:translateY(-50%);left:-4px;border-right:4px solid #1e293b;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.rail li:hover .r-tip{opacity:1;transform:translate(0,-50%)}
+.rail .bottom{display:flex;width:100%;flex-grow:1;flex-direction:column;justify-content:flex-end;gap:8px}
+
+/* ---- page frame ---- */
+.main{height:100%;min-height:100vh;margin-left:80px}
+.layout{display:flex;height:100vh;flex-direction:column;justify-content:stretch}
+/* shared/layouts/main/heading.tsx */
+.heading{display:flex;align-items:center;justify-content:space-between;margin-top:4px;gap:8px;height:60px;padding:16px 20px;background:#fff}
+.heading .h1{display:flex;align-items:baseline;gap:8px}
+.heading .h2{display:flex;align-items:baseline;gap:8px;font-size:20px;line-height:28px;font-weight:500}
+/* shared/ui/Breadcrumb.tsx */
+.crumb{display:flex;align-items:center;font-size:14px;line-height:20px;color:#6b7280;margin-bottom:16px;padding:8px 4px}
+.crumb>*+*{margin-left:8px}
+.crumb .home{display:flex;align-items:center;padding:4px 8px;border-radius:6px;transition:all .2s;cursor:pointer}
+.crumb .home:hover{background:#f3f4f6}
+.crumb .home:hover svg{color:#ff4301}
+.crumb .chev{color:#9ca3af;flex-shrink:0}
+.crumb .it{padding:4px 8px;border-radius:6px;display:inline-flex;align-items:center;max-width:200px}
+.crumb .lnk{font-weight:500;color:#4b5563;transition:all .2s;cursor:pointer}
+.crumb .lnk:hover{color:#ff4301;background:#f3f4f6}
+.crumb .dis{font-weight:500;color:#4b5563;cursor:default;user-select:none}
+.crumb .cur{font-weight:600;color:#111827}
+.crumb .lb{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.crumb .lb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* module-configuration/index.css */
+.step-content-container{height:calc(100vh - 125px);overflow:hidden}
+.footer{padding:10px;background:#fff;font-weight:700;border-top:1px solid black;width:100%;position:relative;display:flex;justify-content:space-between;align-items:center}
+.footer-progress-center{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:16px}
+.footer-nav-side{min-width:100px;display:flex;align-items:center}
+.footer-nav-side-left{justify-content:flex-end}
+.footer-nav-side-right{justify-content:flex-start}
+.footer .module-config-icon-button{min-width:40px;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;transition:background-color .15s ease,border-color .15s ease,color .15s ease,opacity .15s ease}
+.module-config-nav-button-disabled{background-color:#f3f4f6!important;border:1px solid #d1d5db!important;border-color:#d1d5db!important;color:#9ca3af!important;opacity:1!important;box-shadow:none!important;cursor:not-allowed!important}
+/* shared/ui/ProgressBar/index.css (compact) */
+.progress-compact-container{display:flex;align-items:center;gap:12px;padding:4px 14px;width:290px;border:1px solid #e7e5e4;border-radius:9999px;background-color:#fafaf9;justify-content:space-between;box-sizing:border-box}
+.progress-compact-bar{display:flex;align-items:center;gap:8px}
+.progress-compact-dot{width:8px;height:8px;border:none;border-radius:9999px;background:#d6d3d1;padding:0;transition:transform .2s ease,background-color .2s ease,opacity .2s ease}
+.progress-compact-dot-active{background:#ff4301;transform:scale(1.15)}
+.progress-compact-dot-upcoming{background:#d6d3d1}
+.progress-compact-summary{display:flex;align-items:center;gap:6px;color:#292524;font-size:14px;white-space:nowrap;min-width:0;flex:1}
+.progress-compact-counter{color:#78716c;font-weight:500}
+.progress-compact-dropdown{min-width:0;flex:1}
+.progress-compact-select-wrap{display:flex;align-items:center;width:100%;min-width:0;transform:translateY(-6px)}
+.progress-compact-select{width:100%;min-width:0;max-width:170px;border:none;background:transparent;color:#292524;font-size:14px;font-weight:600;outline:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transform:translateY(6px);text-align:center;text-align-last:center}
+.progress-compact-select option{text-align:left}
+/* assembly/components/Actions.tsx toolbar */
+.acts{display:flex;align-items:center;gap:24px;padding:0 16px}
+.acts li{display:flex;user-select:none;flex-direction:column;align-items:center;padding:8px}
+.acts li.off{cursor:not-allowed;opacity:.3}
+.acts svg{width:24px;height:24px}
+
+/* shared/ui/Button.tsx (size lg) */
+.btn{font-weight:600;height:fit-content;cursor:pointer;border:1px solid transparent;font-size:14px;line-height:20px;padding:8px 24px;border-radius:6px}
+.btn-p{background:#ff4301;color:#fff}
+.btn-p:hover{background:rgba(255,67,1,.9)}
+.btn-b{background:transparent;border-color:#ff4301;color:#ff4301}
+.btn-b:hover{opacity:.7}
+.btn:disabled{cursor:not-allowed;border-color:transparent;background:#d1d5db;color:#6b7280;opacity:1}
+.tw{position:relative;display:inline-flex;align-items:center}
+
+/* ---- moduleWorkflow/index.css ---- */
+.area-cover{height:calc(100vh - 125px);overflow:hidden;display:flex;flex-direction:column;justify-content:stretch}
+.module-section{background-color:#f3f3f3;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-grow:1;height:calc(100vh - 125px)}
+/* konva-section (width:620rem) + "flex grow ... overflow-hidden border-r border-gray-600 bg-gray-100" */
+.konva-section{height:100%;flex:1 1 620rem;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;overflow:hidden;border-right:1px solid #4b5563;background:#f3f4f6}
+.tiles-scroll{height:100%;width:100%;overflow-y:auto;padding:16px}
+.tiles{display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.tile{overflow:hidden;background:#f3f4f6;width:400px;height:300px}
+/* canvas-cover: its flex basis is the 7000px Konva stage */
+.canvas-cover{background-color:#f3f3f3;position:relative;overflow:hidden;flex:1 1 7000px;min-width:0;height:100%;cursor:default}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.node-container{position:absolute;border:1px solid #333;border-radius:5px;background-color:white;font-size:12px;color:black;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:5px 10px;width:300px;height:80px}
+.module-node-edit{display:flex;width:100%;justify-content:space-between}
+.module-placeholder{padding:3px 6px;padding-left:24px;min-width:200px;text-align:start;background-color:white;border-radius:5px;position:relative;font-size:14px;display:flex;align-items:center;gap:8px}
+.module-placeholder .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nameIcon{position:absolute;height:16px;width:16px;top:5px;left:5px}
+.node-st{margin-top:6px;width:100%;padding:0 4px;text-align:start}
+.master-node-content{position:relative;display:flex;width:100%;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left}
+.master-node-content>div:first-child{width:100%;padding-right:24px}
+.master-node-content .mi{display:flex;min-width:0;flex-direction:column;gap:4px;overflow:hidden;font-size:12px}
+.master-node-content .mi .t{white-space:normal;color:#B4B6B8}
+.master-node-content .mi .n{min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.master-menu-trigger{position:absolute;top:-1px;right:0}
+.master-menu-trigger-disabled{opacity:.55;cursor:not-allowed}
+.delete-option{cursor:pointer;position:relative;height:14px;width:14px}
+.plus{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;cursor:pointer}
+.plus circle{stroke-width:0}
+.plus:hover circle{stroke-width:.8}
+.module-configure-section{display:flex;flex-direction:column;width:350px;height:100%;justify-content:stretch;flex-shrink:0;box-shadow:-2px 4px 4px 2px #00000025}
+.configure-header{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:10px;background-color:#e3e5e5;font-weight:500}
+.configure-stepper{display:flex;font-size:12px;gap:10px;background-color:white;padding:5px 10px;border-bottom:1px solid black}
+.configure-stepper>div{display:flex;gap:10px;align-items:center}
+.configure-body{background-color:white;flex-grow:1;display:flex;flex-direction:column;position:relative;justify-content:space-between;overflow-y:auto;height:100%}
+.configuration{flex-grow:1;overflow:scroll;padding-bottom:30px;-ms-overflow-style:none;scrollbar-width:none}
+.configuration::-webkit-scrollbar{display:none}
+.ctl{margin-bottom:8px;display:flex;justify-content:center;gap:8px}
+.info-i{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;border-radius:9999px;color:#6b7280;transition:transform .15s;cursor:pointer}
+.info-i:hover{transform:scale(1.1)}
+
+/* masking-module/outputs.tsx */
+.outputs{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px;font-size:14px}
+.outputs .err{margin-bottom:12px;font-size:12px;color:#ef4444}
+.outputs .list{display:flex;flex-direction:column;gap:12px}
+.outputs .row{display:flex;align-items:center;gap:12px}
+.outputs .row label.nm{font-size:14px;line-height:20px;font-weight:500}
+/* shared/ui/Checkbox.tsx */
+.cb{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid #D9D9D9;border-radius:6px;background:#fff;box-shadow:0 1px 3px 0 #7A7E80,0 1px 2px -1px #7A7E80;cursor:pointer;flex:none}
+.cb.on{background:#ff4301}
+.cb.dis{box-shadow:none;cursor:default}
+.cb.dis.on{background:#9ca3af}
+.cb input{display:none}
+
+/* shared/components/Tooltip.tsx bubble */
+.tip{position:fixed;z-index:99999;pointer-events:none;width:max-content;max-width:300px;overflow-wrap:break-word;white-space:normal;border-radius:4px;border:1px solid #d1d5db;background:#f3f4f6;padding:4px 8px;font-size:12px;line-height:16px;font-weight:400;color:#4b5563;box-shadow:0 1px 2px 0 rgb(0 0 0/.05)}
+.tip ul{list-style:disc;padding-left:16px}
+
+/* standalone Today | After switch (hidden in the shell) */
+.mode-sw{position:fixed;right:16px;top:14px;z-index:200000;display:flex;border:1px solid #d1d5db;border-radius:999px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);overflow:hidden;font:600 12px Outfit,sans-serif}
+.mode-sw button{padding:5px 12px;border:0;cursor:pointer;background:#fff;color:#374151}
+.mode-sw button.on{background:#1e1c1c;color:#fff}
+.nowebanim *,.nowebanim *::before,.nowebanim *::after{transition:none!important;animation:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/masked.js"></script>
+<script>
+(function () {
+'use strict';
+var P = new URLSearchParams(location.search);
+var MODE = P.get('mode') === 'today' ? 'today' : 'after';
+var AFTER = MODE === 'after';
+if (navigator.webdriver) document.documentElement.classList.add('nowebanim');
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+/* ---------- icons ---------- */
+var LOGO = '<svg height="58" viewBox="0 0 230 58" preserveAspectRatio="xMinYMid slice"  fill="none" xmlns="http://www.w3.org/2000/svg" > <g clip-path="url(#clip0_84_12245)"> <path fill-rule="evenodd" clip-rule="evenodd" d="M19.3373 23.3047C19.4945 23.3047 19.6219 23.4253 19.6219 23.5742L19.6219 30.8503C19.6219 30.9991 19.4945 31.1197 19.3373 31.1197C19.1801 31.1197 19.0527 30.9991 19.0527 30.8503L19.0527 23.5742C19.0527 23.4253 19.1801 23.3047 19.3373 23.3047Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M25.7337 24.7076C25.7015 24.8533 25.5507 24.9467 25.3968 24.9162L19.2783 23.7035C19.1244 23.673 19.0258 23.5302 19.058 23.3845C19.0902 23.2389 19.241 23.1455 19.3949 23.176L25.5134 24.3886C25.6673 24.4191 25.7659 24.5619 25.7337 24.7076Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M20.9018 23.5742C21.0589 23.5742 21.1864 23.6949 21.1864 23.8437V32.3325C21.1864 32.4813 21.0589 32.602 20.9018 32.602C20.7446 32.602 20.6172 32.4813 20.6172 32.3325V23.8437C20.6172 23.6949 20.7446 23.5742 20.9018 23.5742Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M22.4672 23.8437C22.6244 23.8437 22.7518 23.9644 22.7518 24.1132L22.7518 33.8147C22.7518 33.9635 22.6244 34.0842 22.4672 34.0842C22.31 34.0842 22.1826 33.9635 22.1826 33.8147L22.1826 24.1132C22.1826 23.9644 22.31 23.8437 22.4672 23.8437Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M24.0326 24.1128C24.1898 24.1128 24.3172 24.2334 24.3172 24.3823V35.2964C24.3172 35.4452 24.1898 35.5659 24.0326 35.5659C23.8755 35.5659 23.748 35.4452 23.748 35.2964V24.3823C23.748 24.2334 23.8755 24.1128 24.0326 24.1128Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M25.4555 24.3828C25.6127 24.3828 25.7401 24.5035 25.7401 24.6523V36.6444C25.7401 36.7932 25.6127 36.9138 25.4555 36.9138C25.2983 36.9138 25.1709 36.7932 25.1709 36.6444V24.6523C25.1709 24.5035 25.2983 24.3828 25.4555 24.3828Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M19.0527 7H39.9697C40.1269 7 40.2543 7.12065 40.2543 7.26948C40.2543 7.41832 40.1269 7.53897 39.9697 7.53897H19.6219V16.0529L25.6487 15.2193H35.7721C35.9293 15.2193 36.0567 15.3399 36.0567 15.4888C36.0567 15.6376 35.9293 15.7583 35.7721 15.7583H25.69L19.0527 16.6763V7Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M20.6885 8.48193H37.7636C37.9207 8.48193 38.0481 8.60259 38.0481 8.75142C38.0481 8.90025 37.9207 9.0209 37.7636 9.0209H21.2576V16.0949C21.2576 16.2437 21.1302 16.3644 20.9731 16.3644C20.8159 16.3644 20.6885 16.2437 20.6885 16.0949V8.48193Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M22.2539 9.96387H36.412C36.5692 9.96387 36.6966 10.0845 36.6966 10.2334C36.6966 10.3822 36.5692 10.5028 36.412 10.5028H22.8231V15.8925C22.8231 16.0414 22.6957 16.162 22.5385 16.162C22.3813 16.162 22.2539 16.0414 22.2539 15.8925V9.96387Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M23.8193 11.4463H34.0644C34.2216 11.4463 34.349 11.5669 34.349 11.7158C34.349 11.8646 34.2216 11.9853 34.0644 11.9853H24.3885V15.6907C24.3885 15.8395 24.2611 15.9602 24.1039 15.9602C23.9467 15.9602 23.8193 15.8395 23.8193 15.6907V11.4463Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M25.3135 12.7939H32.9261C33.0833 12.7939 33.2107 12.9146 33.2107 13.0634C33.2107 13.2123 33.0833 13.3329 32.9261 13.3329H25.8826V15.4888C25.8826 15.6376 25.7552 15.7583 25.5981 15.7583C25.4409 15.7583 25.3135 15.6376 25.3135 15.4888V12.7939Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M26.865 16.8354L33.998 16.944C34.1552 16.9463 34.2805 17.0689 34.278 17.2177C34.2755 17.3665 34.146 17.4852 33.9889 17.4829L26.8798 17.3747L19.3567 17.8614C19.1999 17.8715 19.0641 17.7594 19.0534 17.6109C19.0427 17.4624 19.1611 17.3338 19.3179 17.3237L26.865 16.8354Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M26.8698 18.1353L32.7569 18.2437C32.9141 18.2466 33.039 18.3696 33.0359 18.5184C33.0329 18.6672 32.903 18.7855 32.7459 18.7826L26.875 18.6744L19.3481 18.9449C19.1911 18.9506 19.0589 18.8346 19.0529 18.6859C19.047 18.5371 19.1695 18.412 19.3265 18.4064L26.8698 18.1353Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M19.0528 19.7007C19.055 19.5518 19.1843 19.4329 19.3414 19.4351L31.265 19.5976C31.4222 19.5997 31.5478 19.7221 31.5455 19.8709C31.5432 20.0197 31.414 20.1386 31.2568 20.1365L19.3332 19.974C19.1761 19.9719 19.0505 19.8495 19.0528 19.7007Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M19.0531 20.7743C19.0611 20.6257 19.1948 20.5113 19.3518 20.5189L27.2108 20.8977H29.8533C30.0105 20.8977 30.1379 21.0183 30.1379 21.1672C30.1379 21.316 30.0105 21.4367 29.8533 21.4367H27.1964L19.3229 21.0572C19.1659 21.0496 19.0451 20.923 19.0531 20.7743Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path fill-rule="evenodd" clip-rule="evenodd" d="M19.0539 21.9558C19.068 21.8075 19.2063 21.6982 19.3629 21.7116L26.968 22.3604H28.4457C28.6028 22.3604 28.7302 22.4811 28.7302 22.6299C28.7302 22.7787 28.6028 22.8994 28.4457 22.8994H26.9424L19.3118 22.2483C19.1553 22.235 19.0398 22.104 19.0539 21.9558Z" fill="white" stroke="white" stroke-width="0.2" stroke-linecap="round" /> <path d="M9.48544 14.0082H7.28711V-0.0317383H21.3271V2.16659H9.48544V14.0082Z" fill="white" /> <path d="M21.3271 44.1406H7.28711V30.1006H9.48544V41.9422H21.3271V44.1406Z" fill="white" /> <path d="M50.4033 14.0082H48.2049V2.16659H36.3633V-0.0317383H50.4033V14.0082Z" fill="white" /> <path d="M50.4033 44.1406H36.3633V41.9422H48.2049V30.1006H50.4033V44.1406Z" fill="white" /> </g> <defs> <clipPath id="clip0_84_12245"> <rect width="230" height="51.427" fill="white" /> </clipPath> </defs> </svg>';
+var RAIL = [
+  { key: 'recipe', name: 'Recipe Management', icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"> <g clip-path="url(#clip0_5827_1475)"> <path d="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> <path d="M19.4 15C19.2669 15.3016 19.2272 15.6362 19.286 15.9606C19.3448 16.285 19.4995 16.5843 19.73 16.82L19.79 16.88C19.976 17.0657 20.1235 17.2863 20.2241 17.5291C20.3248 17.7719 20.3766 18.0322 20.3766 18.295C20.3766 18.5578 20.3248 18.8181 20.2241 19.0609C20.1235 19.3037 19.976 19.5243 19.79 19.71C19.6043 19.8959 19.3837 20.0435 19.1409 20.1441C18.8981 20.2448 18.6378 20.2966 18.375 20.2966C18.1122 20.2966 17.8519 20.2448 17.6091 20.1441C17.3663 20.0435 17.1457 19.8959 16.96 19.71L16.9 19.65C16.6643 19.4195 16.365 19.2648 16.0406 19.206C15.7162 19.1472 15.3816 19.1869 15.08 19.32C14.7842 19.4468 14.532 19.6572 14.3543 19.9255C14.1766 20.1938 14.0813 20.5082 14.08 20.83V21C14.08 21.5304 13.8693 22.0391 13.4942 22.4142C13.1191 22.7893 12.6104 23 12.08 23C11.5496 23 11.0409 22.7893 10.6658 22.4142C10.2907 22.0391 10.08 21.5304 10.08 21V20.91C10.0723 20.579 9.96512 20.258 9.77251 19.9887C9.5799 19.7194 9.31074 19.5143 9 19.4C8.69838 19.2669 8.36381 19.2272 8.03941 19.286C7.71502 19.3448 7.41568 19.4995 7.18 19.73L7.12 19.79C6.93425 19.976 6.71368 20.1235 6.47088 20.2241C6.22808 20.3248 5.96783 20.3766 5.705 20.3766C5.44217 20.3766 5.18192 20.3248 4.93912 20.2241C4.69632 20.1235 4.47575 19.976 4.29 19.79C4.10405 19.6043 3.95653 19.3837 3.85588 19.1409C3.75523 18.8981 3.70343 18.6378 3.70343 18.375C3.70343 18.1122 3.75523 17.8519 3.85588 17.6091C3.95653 17.3663 4.10405 17.1457 4.29 16.96L4.35 16.9C4.58054 16.6643 4.73519 16.365 4.794 16.0406C4.85282 15.7162 4.81312 15.3816 4.68 15.08C4.55324 14.7842 4.34276 14.532 4.07447 14.3543C3.80617 14.1766 3.49179 14.0813 3.17 14.08H3C2.46957 14.08 1.96086 13.8693 1.58579 13.4942C1.21071 13.1191 1 12.6104 1 12.08C1 11.5496 1.21071 11.0409 1.58579 10.6658C1.96086 10.2907 2.46957 10.08 3 10.08H3.09C3.42099 10.0723 3.742 9.96512 4.0113 9.77251C4.28059 9.5799 4.48572 9.31073 4.6 9C4.73312 8.69838 4.77282 8.36381 4.714 8.03941C4.65519 7.71502 4.50054 7.41568 4.27 7.18L4.21 7.12C4.02405 6.93425 3.87653 6.71368 3.77588 6.47088C3.67523 6.22808 3.62343 5.96783 3.62343 5.705C3.62343 5.44217 3.67523 5.18191 3.77588 4.93912C3.87653 4.69632 4.02405 4.47575 4.21 4.29C4.39575 4.10405 4.61632 3.95653 4.85912 3.85588C5.10192 3.75523 5.36217 3.70343 5.625 3.70343C5.88783 3.70343 6.14808 3.75523 6.39088 3.85588C6.63368 3.95653 6.85425 4.10405 7.04 4.29L7.1 4.35C7.33568 4.58054 7.63502 4.73519 7.95941 4.794C8.28381 4.85282 8.61838 4.81311 8.92 4.68H9C9.29577 4.55324 9.54802 4.34275 9.72569 4.07446C9.90337 3.80617 9.99872 3.49179 10 3.17V3C10 2.46957 10.2107 1.96086 10.5858 1.58579C10.9609 1.21071 11.4696 1 12 1C12.5304 1 13.0391 1.21071 13.4142 1.58579C13.7893 1.96086 14 2.46957 14 3V3.09C14.0013 3.41179 14.0966 3.72617 14.2743 3.99447C14.452 4.26276 14.7042 4.47324 15 4.6C15.3016 4.73311 15.6362 4.77282 15.9606 4.714C16.285 4.65519 16.5843 4.50054 16.82 4.27L16.88 4.21C17.0657 4.02405 17.2863 3.87653 17.5291 3.77588C17.7719 3.67523 18.0322 3.62343 18.295 3.62343C18.5578 3.62343 18.8181 3.67523 19.0609 3.77588C19.3037 3.87653 19.5243 4.02405 19.71 4.21C19.896 4.39575 20.0435 4.61632 20.1441 4.85912C20.2448 5.10191 20.2966 5.36217 20.2966 5.625C20.2966 5.88783 20.2448 6.14808 20.1441 6.39088C20.0435 6.63368 19.896 6.85425 19.71 7.04L19.65 7.1C19.4195 7.33568 19.2648 7.63501 19.206 7.95941C19.1472 8.28381 19.1869 8.61838 19.32 8.92V9C19.4468 9.29577 19.6572 9.54802 19.9255 9.72569C20.1938 9.90337 20.5082 9.99872 20.83 10H21C21.5304 10 22.0391 10.2107 22.4142 10.5858C22.7893 10.9609 23 11.4696 23 12C23 12.5304 22.7893 13.0391 22.4142 13.4142C22.0391 13.7893 21.5304 14 21 14H20.91C20.5882 14.0013 20.2738 14.0966 20.0055 14.2743C19.7372 14.452 19.5268 14.7042 19.4 15Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> </g> <defs> <clipPath id="clip0_5827_1475"> <rect width="24" height="24" fill="white"/> </clipPath> </defs> </svg>' },
+  { key: 'datasets', name: 'Datasets & Annotations', icon: '<svg width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M6 6H6.01M19.59 12.41L12.42 19.58C12.2343 19.766 12.0137 19.9135 11.7709 20.0141C11.5281 20.1148 11.2678 20.1666 11.005 20.1666C10.7422 20.1666 10.4819 20.1148 10.2391 20.0141C9.99632 19.9135 9.77575 19.766 9.59 19.58L1 11V1H11L19.59 9.59C19.9625 9.96473 20.1716 10.4716 20.1716 11C20.1716 11.5284 19.9625 12.0353 19.59 12.41Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> </svg>' },
+  { key: 'models', name: 'AI Models', icon: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M9 1V4M15 1V4M9 20V23M15 20V23M20 9H23M20 14H23M1 9H4M1 14H4M6 4H18C19.1046 4 20 4.89543 20 6V18C20 19.1046 19.1046 20 18 20H6C4.89543 20 4 19.1046 4 18V6C4 4.89543 4.89543 4 6 4ZM9 9H15V15H9V9Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> </svg>' },
+  { key: 'instances', name: 'Instances', icon: '<svg width="20" height="22" viewBox="0 0 20 22" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M11 1L1 13H10L9 21L19 9H10L11 1Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> </svg>' },
+];
+var HOME_RAIL = '<svg width="18" height="20" viewBox="0 0 18 20" fill="none" xmlns="http://www.w3.org/2000/svg"> <path d="M1.5 7.49984L9 1.6665L16.5 7.49984V16.6665C16.5 17.1085 16.3244 17.5325 16.0118 17.845C15.6993 18.1576 15.2754 18.3332 14.8333 18.3332H3.16667C2.72464 18.3332 2.30072 18.1576 1.98816 17.845C1.67559 17.5325 1.5 17.1085 1.5 16.6665V7.49984Z" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/> </svg>';
+// lucide-react
+function lucide(body, size, sw) { return '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>'; }
+var LU = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  arrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
+};
+// src/assets/moduleIcon.svg
+var MODULE_ICON = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="20" height="20" rx="10" fill="#ff4301"/><path d="M6.875 11.5625C6.79292 11.5625 6.71164 11.5786 6.6358 11.61C6.55996 11.6414 6.49105 11.6875 6.43301 11.7455C6.37497 11.8036 6.32894 11.8725 6.29753 11.9483C6.26613 12.0241 6.24998 12.1054 6.25 12.1875V13.3014C5.44441 12.3904 4.99982 11.2161 5 10C4.99989 9.8162 5.01089 9.63255 5.03296 9.45008C5.04308 9.36848 5.03699 9.28568 5.01506 9.20644C4.99312 9.1272 4.95576 9.05306 4.90512 8.98828C4.85448 8.9235 4.79155 8.86935 4.71995 8.82893C4.64834 8.78852 4.56946 8.76263 4.48783 8.75275C4.4062 8.74287 4.32343 8.7492 4.24425 8.77137C4.16507 8.79354 4.09104 8.83112 4.02641 8.88195C3.96178 8.93279 3.90782 8.99587 3.86761 9.0676C3.82741 9.13932 3.80175 9.21828 3.79212 9.29994C3.76381 9.53221 3.74974 9.76601 3.75 10C3.75085 11.4914 4.28685 12.9329 5.26055 14.0625H4.375C4.20924 14.0625 4.05027 14.1283 3.93306 14.2456C3.81585 14.3628 3.75 14.5217 3.75 14.6875C3.75 14.8533 3.81585 15.0122 3.93306 15.1294C4.05027 15.2467 4.20924 15.3125 4.375 15.3125H6.875C6.97275 15.3113 7.06879 15.2867 7.15512 15.2409C7.24146 15.195 7.31559 15.1292 7.37133 15.0489C7.37862 15.0393 7.38793 15.0321 7.39471 15.022C7.39888 15.0158 7.39899 15.0084 7.40288 15.0021C7.43266 14.9518 7.45498 14.8974 7.46913 14.8406C7.47838 14.8088 7.48495 14.7762 7.48877 14.7432C7.49056 14.7239 7.50002 14.7073 7.50002 14.6875V12.1875C7.50004 12.1054 7.48389 12.0241 7.45249 11.9483C7.42109 11.8725 7.37505 11.8036 7.31701 11.7455C7.25897 11.6875 7.19006 11.6414 7.11421 11.61C7.03837 11.5786 6.95709 11.5625 6.875 11.5625ZM7.8125 6.25001H6.69846C7.60958 5.44445 8.78383 4.99987 10 5.00001C10.1837 4.99957 10.3673 5.01058 10.5496 5.03297C10.6311 5.04287 10.7138 5.03661 10.7929 5.01457C10.872 4.99252 10.946 4.9551 11.0106 4.90446C11.0753 4.85382 11.1293 4.79095 11.1696 4.71942C11.21 4.6479 11.2358 4.56914 11.2457 4.48762C11.2556 4.4061 11.2494 4.32344 11.2273 4.24434C11.2053 4.16524 11.1679 4.09126 11.1172 4.02662C11.0666 3.96198 11.0037 3.90795 10.9322 3.86761C10.8607 3.82727 10.7819 3.80141 10.7004 3.79151C10.468 3.76348 10.2341 3.74962 10 3.75001C8.50866 3.75082 7.06713 4.28678 5.9375 5.26044V4.37501C5.9375 4.20925 5.87165 4.05028 5.75444 3.93307C5.63723 3.81586 5.47826 3.75001 5.3125 3.75001C5.14674 3.75001 4.98777 3.81586 4.87056 3.93307C4.75335 4.05028 4.6875 4.20925 4.6875 4.37501V6.87501C4.69143 6.91632 4.69967 6.9571 4.71207 6.9967L4.71222 6.99746C4.7274 7.07437 4.75736 7.1476 4.80045 7.21309L4.80759 7.22365C4.84889 7.28371 4.90065 7.33587 4.9604 7.37761C4.96723 7.38261 4.97063 7.39027 4.97772 7.39504C4.98665 7.40096 4.99676 7.40283 5.00588 7.40824C5.04132 7.42957 5.07888 7.44716 5.11795 7.46074C5.17076 7.47911 5.22581 7.49022 5.2816 7.49377C5.29243 7.49435 5.30155 7.50002 5.3125 7.50002H7.8125C7.97826 7.50002 8.13723 7.43418 8.25444 7.31697C8.37165 7.19976 8.4375 7.04078 8.4375 6.87502C8.4375 6.70926 8.37165 6.55029 8.25444 6.43308C8.13723 6.31587 7.97826 6.25001 7.8125 6.25001ZM15.2878 13.0026C15.2726 12.9256 15.2426 12.8524 15.1995 12.7869L15.1924 12.7764C15.1511 12.7163 15.0993 12.6641 15.0395 12.6223C15.0327 12.6174 15.0293 12.6097 15.0223 12.605C15.0155 12.6005 15.0075 12.6003 15.0006 12.5961C14.9214 12.5521 14.8345 12.5234 14.7446 12.5115C14.7248 12.5096 14.7078 12.5 14.6875 12.5H12.1875C12.0217 12.5 11.8628 12.5658 11.7456 12.683C11.6283 12.8002 11.5625 12.9592 11.5625 13.125C11.5625 13.2907 11.6283 13.4497 11.7456 13.5669C11.8628 13.6841 12.0217 13.75 12.1875 13.75H13.3015C12.3904 14.5555 11.2162 15.0001 10 15C9.81627 15.0002 9.63271 14.989 9.45038 14.9664C9.28575 14.9464 9.11992 14.9926 8.98938 15.0949C8.85883 15.1972 8.77426 15.3471 8.75427 15.5118C8.73428 15.6764 8.7805 15.8422 8.88278 15.9727C8.98505 16.1033 9.13499 16.1879 9.29962 16.2079C9.53203 16.2359 9.76591 16.2499 10 16.25C11.4913 16.2492 12.9329 15.7132 14.0625 14.7395V15.625C14.0625 15.7908 14.1283 15.9497 14.2456 16.0669C14.3628 16.1842 14.5217 16.25 14.6875 16.25C14.8533 16.25 15.0122 16.1842 15.1294 16.0669C15.2466 15.9497 15.3125 15.7908 15.3125 15.625V13.125C15.3086 13.0837 15.3003 13.0429 15.2879 13.0033L15.2878 13.0026ZM15.625 5.93751C15.7908 5.93751 15.9497 5.87166 16.0669 5.75445C16.1841 5.63724 16.25 5.47827 16.25 5.31251C16.25 5.14675 16.1841 4.98778 16.0669 4.87057C15.9497 4.75336 15.7908 4.68751 15.625 4.68751H13.125C13.0843 4.69143 13.0441 4.69953 13.0051 4.71169L13.0009 4.71253C12.925 4.72772 12.8528 4.75732 12.788 4.79974L12.7758 4.80801C12.716 4.84925 12.6641 4.90085 12.6224 4.96038C12.6175 4.96713 12.6099 4.97044 12.6053 4.97743C12.6008 4.98414 12.6007 4.99208 12.5965 4.9989C12.5519 5.07865 12.5229 5.16619 12.5112 5.25681C12.5095 5.27612 12.5 5.29275 12.5 5.31251V7.81251C12.5 7.97827 12.5658 8.13724 12.6831 8.25445C12.8003 8.37166 12.9592 8.4375 13.125 8.4375C13.2908 8.4375 13.4497 8.37166 13.5669 8.25445C13.6841 8.13724 13.75 7.97827 13.75 7.81251V6.69821C14.5555 7.60944 15.0001 8.78374 15 9.99997C15.0001 10.1838 14.9891 10.3674 14.967 10.5499C14.9472 10.7144 14.9935 10.8801 15.0957 11.0105C15.1979 11.141 15.3476 11.2255 15.5121 11.2457C15.5374 11.2486 15.5629 11.2501 15.5884 11.25C15.741 11.2498 15.8882 11.1937 16.0024 11.0924C16.1165 10.9911 16.1896 10.8516 16.2079 10.7C16.2362 10.4678 16.2503 10.234 16.25 10C16.2491 8.50864 15.7131 7.06711 14.7394 5.93751H15.625Z" fill="white"/></svg>';
+// src/assets/cross.svg
+var CROSS = '<svg width="14" height="14" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11 1L1 11M1 1L11 11" stroke="#0E0F0F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// src/assets/options.svg
+var OPTIONS = '<svg class="delete-option" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke="#0E0F0F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="#0E0F0F"><circle cx="5.90625" cy="5.96875" r=".28125"/><circle cx="5.90625" cy="2.46875" r=".28125"/><circle cx="5.90625" cy="9.46875" r=".28125"/></g></svg>';
+// react-icons FaCheck (size 12)
+var FA_CHECK = '<svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 512 512" height="12" width="12" xmlns="http://www.w3.org/2000/svg" style="color:#fff"><path d="M173.898 439.404l-166.4-166.4c-9.997-9.997-9.997-26.206 0-36.204l36.203-36.204c9.997-9.998 26.207-9.998 36.204 0L192 312.69 432.095 72.596c9.997-9.997 26.207-9.997 36.204 0l36.203 36.204c9.997 9.997 9.997 26.206 0 36.204l-294.4 294.401c-9.998 9.997-26.207 9.997-36.204-.001z"></path></svg>';
+// Actions toolbar: shared/icons/{information,FitToCenter,OneIsToOne,Box,Poly,Brush,PointLine}.tsx
+var TOOL = {
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>',
+  fit: '<svg viewBox="0 0 30 30" fill="none" style="transform:scaleX(-1);margin-right:-0.5rem"><path d="M10.6667 4H6.66667C5.95942 4 5.28115 4.28095 4.78105 4.78105C4.28095 5.28115 4 5.95942 4 6.66667V10.6667M28 10.6667V6.66667C28 5.95942 27.719 5.28115 27.219 4.78105C26.7189 4.28095 26.0406 4 25.3333 4H21.3333M21.3333 28H25.3333C26.0406 28 26.7189 27.719 27.219 27.219C27.719 26.7189 28 26.0406 28 25.3333V21.3333M17 14.5V7.5M17 7.5L13.5 10M17 7.5L20.5 10M20 17H27M27 17L24 13M27 17L24 21M4 21.3333V25.3333C4 26.0406 4.28095 26.7189 4.78105 27.219C5.28115 27.719 5.95942 28 6.66667 28H10.6667H15C16.1046 28 17 27.1046 17 26V19C17 17.8954 16.1046 17 15 17H6C4.89543 17 4 17.8954 4 19V21.3333Z" stroke="#0E0F0F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  one: '<svg viewBox="0 0 30 30" fill="none"><path d="M10.6667 4H6.66667C5.95942 4 5.28115 4.28095 4.78105 4.78105C4.28095 5.28115 4 5.95942 4 6.66667V10.6667M28 10.6667V6.66667C28 5.95942 27.719 5.28115 27.219 4.78105C26.7189 4.28095 26.0406 4 25.3333 4H21.3333M21.3333 28H25.3333C26.0406 28 26.7189 27.719 27.219 27.219C27.719 26.7189 28 26.0406 28 25.3333V21.3333M4 21.3333V25.3333C4 26.0406 4.28095 26.7189 4.78105 27.219C5.28115 27.719 5.95942 28 6.66667 28H10.6667" stroke="#0E0F0F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.5043 11.2727V20H10.6591V13.0241H10.608L8.60938 14.277V12.6406L10.7699 11.2727H12.5043ZM15.6566 18.9858C15.3754 18.9858 15.1339 18.8864 14.9322 18.6875C14.7333 18.4886 14.6339 18.2472 14.6339 17.9631C14.6339 17.6847 14.7333 17.446 14.9322 17.2472C15.1339 17.0483 15.3754 16.9489 15.6566 16.9489C15.9293 16.9489 16.168 17.0483 16.3725 17.2472C16.5771 17.446 16.6793 17.6847 16.6793 17.9631C16.6793 18.1506 16.631 18.3224 16.5344 18.4787C16.4407 18.6321 16.3171 18.7557 16.1637 18.8494C16.0103 18.9403 15.8413 18.9858 15.6566 18.9858ZM15.6566 14.7031C15.3754 14.7031 15.1339 14.6037 14.9322 14.4048C14.7333 14.206 14.6339 13.9645 14.6339 13.6804C14.6339 13.402 14.7333 13.1648 14.9322 12.9688C15.1339 12.7699 15.3754 12.6705 15.6566 12.6705C15.9293 12.6705 16.168 12.7699 16.3725 12.9688C16.5771 13.1648 16.6793 13.402 16.6793 13.6804C16.6793 13.8707 16.631 14.044 16.5344 14.2003C16.4407 14.3537 16.3171 14.4759 16.1637 14.5668C16.0103 14.6577 15.8413 14.7031 15.6566 14.7031ZM21.9496 11.2727V20H20.1044V13.0241H20.0533L18.0547 14.277V12.6406L20.2152 11.2727H21.9496Z" fill="black"/></svg>',
+  box: '<svg viewBox="0 0 32 32" fill="none"><rect x="4.5" y="4.5" width="23" height="23" fill="none" stroke="#0E0F0F" stroke-width="1"/><circle cx="4" cy="4" r="4" fill="#0E0F0F"/><circle cx="4" cy="28" r="4" fill="#0E0F0F"/><circle cx="28" cy="4" r="4" fill="#0E0F0F"/><circle cx="28" cy="28" r="4" fill="#0E0F0F"/></svg>',
+  poly: '<svg width="32" height="32" viewBox="0 0 32 32" fill="none"><path d="M4.36 9.28L16 16.0133L27.64 9.28M16 29.44V16M28 21.3333V10.6667C27.9995 10.199 27.8761 9.73975 27.6421 9.33489C27.408 8.93002 27.0717 8.59382 26.6667 8.36L17.3333 3.02667C16.9279 2.79262 16.4681 2.6694 16 2.6694C15.5319 2.6694 15.0721 2.79262 14.6667 3.02667L5.33333 8.36C4.92835 8.59382 4.59197 8.93002 4.35795 9.33489C4.12392 9.73975 4.00048 10.199 4 10.6667V21.3333C4.00048 21.801 4.12392 22.2603 4.35795 22.6651C4.59197 23.07 4.92835 23.4062 5.33333 23.64L14.6667 28.9733C15.0721 29.2074 15.5319 29.3306 16 29.3306C16.4681 29.3306 16.9279 29.2074 17.3333 28.9733L26.6667 23.64C27.0717 23.4062 27.408 23.07 27.6421 22.6651C27.8761 22.2603 27.9995 21.801 28 21.3333Z" stroke="#0E0F0F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  brush: '<svg viewBox="0 0 24 24" fill="none"><path d="M20.2402 8.625C20.2402 8.48812 20.2946 8.35687 20.3912 8.26031C20.4879 8.16362 20.6191 8.1093 20.7559 8.1093C20.8926 8.1093 21.0238 8.16362 21.1205 8.26031C21.2171 8.35687 21.2715 8.48812 21.2715 8.625V22.7344H0.318359V1.78125H16.3496C16.486 1.78125 16.6173 1.83563 16.7143 1.93219C16.811 2.02892 16.8653 2.1601 16.8653 2.29688C16.8653 2.43365 16.811 2.56483 16.7143 2.66156C16.6174 2.75808 16.4863 2.81234 16.3496 2.8125H1.34961V21.7031H20.2402V8.625Z" stroke="#0E0F0F" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.45377 10.0723C9.34462 10.1548 9.20722 10.1905 9.07174 10.1717C8.93627 10.1525 8.81393 10.0808 8.73143 9.97156C8.69059 9.91753 8.66079 9.85598 8.64374 9.79043C8.62669 9.72488 8.62272 9.65661 8.63205 9.58953C8.6508 9.45453 8.72299 9.33171 8.83221 9.24921C9.08379 9.05923 9.36619 8.91399 9.66705 8.81984C9.95458 8.73102 10.2539 8.68644 10.5549 8.68765C10.7185 8.68812 10.8816 8.70031 11.0438 8.72374C11.2055 8.74718 11.3653 8.7814 11.5233 8.825C11.8374 8.91359 12.1416 9.0364 12.4289 9.19109C12.7144 9.3439 12.9835 9.52437 13.2328 9.73062C13.4766 9.93124 13.6988 10.1572 13.8952 10.4042C14.0567 10.6079 14.2014 10.8244 14.3278 11.0516C14.4478 11.2667 14.5496 11.4922 14.6306 11.7252C14.7854 12.1712 14.864 12.6401 14.8631 13.1122C14.8627 13.3287 14.8477 13.5453 14.8172 13.7595C14.7867 13.9756 14.7431 14.1898 14.686 14.4008C14.6287 14.6147 14.5598 14.8253 14.4797 15.0317C14.3981 15.2426 14.3067 15.4498 14.206 15.6523C14.0872 15.8908 13.9455 16.117 13.7827 16.3278C13.6167 16.543 13.4339 16.7441 13.2352 16.9292C13.0314 17.1195 12.8146 17.2954 12.5864 17.4556C12.3525 17.6192 12.1088 17.7683 11.8561 17.9019C11.3393 18.1753 10.7921 18.3869 10.2258 18.5323C9.94127 18.6064 9.65252 18.6626 9.36096 18.7016C9.0708 18.74 8.77831 18.7597 8.48534 18.7602C8.2308 18.7606 7.97627 18.7447 7.72362 18.7123C7.47237 18.6805 7.22346 18.6303 6.97971 18.5623C6.73585 18.4945 6.49789 18.407 6.26815 18.3008C6.03647 18.1934 5.81494 18.0654 5.60627 17.9183C5.39302 17.7678 5.19476 17.5972 5.01424 17.4087C4.82655 17.2125 4.65855 16.9984 4.51268 16.7694C4.35799 16.5261 4.22674 16.2697 4.12034 16.0025C3.90096 15.4517 3.77252 14.8695 3.76826 14.7928C3.75251 14.5086 3.89787 14.3445 4.09268 14.4266C4.09268 14.4266 4.46627 14.5203 4.84784 14.5559C4.9458 14.5653 5.04424 14.5681 5.14221 14.5644C5.22049 14.5616 5.29784 14.5536 5.37471 14.5405C5.43424 14.5306 5.49331 14.5161 5.55049 14.4969C5.61347 14.4758 5.67423 14.4487 5.7319 14.4158C5.78346 14.3862 5.83127 14.3516 5.87487 14.3122C5.92127 14.2705 5.96252 14.2245 5.99909 14.1739C6.04462 14.1107 6.08416 14.0434 6.11721 13.9728C6.1369 13.9302 6.1533 13.8861 6.16596 13.8411C6.18049 13.7891 6.19174 13.7361 6.20018 13.6826C6.21002 13.6189 6.21799 13.5551 6.22315 13.4905C6.22971 13.4155 6.23534 13.34 6.24049 13.2645C6.2494 13.1145 6.26205 12.965 6.27893 12.8159C6.30002 12.6369 6.33331 12.4597 6.37831 12.2848C6.43179 12.0812 6.50348 11.8827 6.59252 11.6919C6.69752 11.4692 6.82268 11.2569 6.96659 11.0572C7.04627 10.9461 7.16721 10.8711 7.30221 10.8491C7.43721 10.827 7.57549 10.8598 7.68612 10.9395C7.79721 11.0197 7.87221 11.1402 7.89424 11.2752C7.91627 11.4102 7.88346 11.5484 7.80377 11.6595C7.697 11.8075 7.6041 11.9651 7.52627 12.1302C7.46393 12.2637 7.41377 12.4025 7.37627 12.545C7.34299 12.6725 7.31909 12.8028 7.30362 12.9336C7.28862 13.0648 7.27737 13.1966 7.2694 13.3283C7.26424 13.4122 7.25815 13.4956 7.25065 13.5791C7.24315 13.6667 7.23284 13.7544 7.21924 13.8416C7.20424 13.9353 7.18455 14.0281 7.15877 14.1195C7.13112 14.218 7.09549 14.3145 7.05237 14.4073C6.99187 14.5373 6.91921 14.6613 6.83534 14.7777C6.75608 14.887 6.66558 14.9877 6.56534 15.0781C6.46729 15.1668 6.35995 15.2446 6.24518 15.3102C6.12772 15.3778 6.00363 15.4333 5.87487 15.4756C5.76752 15.5112 5.65831 15.5384 5.54674 15.5572C5.46612 15.5709 5.3564 15.5863 5.21759 15.6034C5.14052 15.6128 5.10405 15.6778 5.13616 15.7485C5.22051 15.9341 5.30268 16.0897 5.38268 16.2153C5.49237 16.3873 5.61846 16.5481 5.75909 16.6958C5.89409 16.8364 6.04174 16.9634 6.20065 17.0755C6.35862 17.187 6.52643 17.2836 6.70174 17.3652C6.8806 17.4479 7.0659 17.5159 7.2558 17.5686C7.45174 17.6234 7.6519 17.6637 7.85393 17.6895C8.06299 17.7158 8.27346 17.7294 8.48393 17.7289C8.7319 17.7284 8.9794 17.712 9.22502 17.6792C9.47534 17.6459 9.72377 17.5972 9.96846 17.5339C10.4564 17.4083 10.9285 17.2259 11.3742 16.9902C11.5889 16.8767 11.7961 16.7501 11.9944 16.6109C12.1833 16.4787 12.3628 16.333 12.5316 16.1755C12.6893 16.0284 12.8346 15.8687 12.9661 15.6978C13.088 15.5403 13.1939 15.3711 13.283 15.193C13.3692 15.0191 13.448 14.8409 13.5178 14.6595C13.5849 14.487 13.6425 14.3112 13.6903 14.1327C13.7363 13.9625 13.7714 13.79 13.7963 13.6156C13.8197 13.4483 13.8314 13.2795 13.8319 13.1103C13.8328 12.7545 13.7733 12.4006 13.6571 12.0641C13.5952 11.8877 13.5183 11.7169 13.4274 11.5536C13.3279 11.3754 13.2142 11.2055 13.0875 11.0455C12.9362 10.8547 12.7649 10.6808 12.5766 10.5266C12.3797 10.3634 12.1669 10.2205 11.9414 10.1C11.7202 9.98046 11.4867 9.88624 11.2449 9.81828C11.13 9.78593 11.0128 9.76156 10.8947 9.74421C10.7813 9.72781 10.6664 9.71937 10.5516 9.7189C10.3556 9.71796 10.1606 9.74703 9.97315 9.80468C9.7859 9.86333 9.61019 9.95388 9.45377 10.0723ZM14.6217 8.29156C14.525 8.38825 14.3938 8.44257 14.2571 8.44257C14.1203 8.44257 13.9891 8.38825 13.8924 8.29156C13.7958 8.19487 13.7415 8.06378 13.7415 7.9271C13.7415 7.79042 13.7958 7.65934 13.8924 7.56265L21.0894 0.36565C21.254 0.201025 21.5213 0.201025 21.6859 0.365697L23.6455 2.32554C23.8101 2.49021 23.8101 2.75759 23.6455 2.92221L16.4377 10.1295C16.341 10.2261 16.2099 10.2804 16.0732 10.2804C15.9365 10.2804 15.8055 10.2261 15.7088 10.1295C15.6608 10.0817 15.6227 10.0249 15.5967 9.96229C15.5707 9.8997 15.5573 9.8326 15.5574 9.76484C15.5574 9.62843 15.6117 9.49718 15.7088 9.40015L22.1867 2.92221C22.3513 2.75759 22.3514 2.49021 22.1868 2.32554L21.6859 1.82445C21.5213 1.65978 21.254 1.65973 21.0894 1.8244L14.6217 8.29156Z" stroke="#0E0F0F" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  line: '<svg viewBox="0 0 24 24" fill="none"><line x1="8.5" y1="15.5" x2="15.5" y2="8.5" stroke="#0E0F0F" stroke-width="2" stroke-linecap="round"/><circle cx="6" cy="18" r="3" fill="#0E0F0F" stroke="#0E0F0F" stroke-width="1"/><circle cx="18" cy="6" r="3" fill="#0E0F0F" stroke="#0E0F0F" stroke-width="1"/></svg>'
+};
+
+/* ---------- copy (src/shared/copy/tooltips.ts) ---------- */
+var TT = {
+  masking: 'Isolates a specific object with a mask so downstream modules ignore everything else.',
+  stepWorkflow: 'Build the chain of inspection modules for this capture. Each module works on the output of the one above.',
+  masterBusy: "Finish or discard the module you're configuring first."
+};
+
+/* ---------- sample data ---------- */
+var st = MaskedProto.readState();
+// Module tree of Capture 1 (module/create names: ModuleStoreToNameMap + count; root from ModuleDAO.createBaseModulesForConfig)
+var MODULES = [
+  { id: 'root', name: 'Input Module', parentId: null, configured: true },
+  { id: 'sa', name: 'SA_1', parentId: 'root', configured: true },
+  { id: 'seg', name: 'SEG_1', parentId: 'sa', configured: true },
+  { id: 'mask', name: 'MSK_1', parentId: 'seg', configured: false, selected: true }
+];
+// masking config rows (outputs.tsx): new areas start active:false (steps.tsx:53)
+var areas = [
+  { key: 'msa1', active: AFTER },
+  { key: 'msa2', active: AFTER }
+];
+var showInlineError = !AFTER;
+var scene = null;
+
+/* ---------- pieces ---------- */
+function rail() {
+  return '<div class="rail">' +
+    '<a class="logo"><span>' + LOGO + '</span></a>' +
+    '<ul>' + RAIL.map(function (m) {
+      return '<li><a class="' + (m.key === 'recipe' ? 'active' : '') + '"><div style="display:flex;align-items:center;justify-content:center">' + m.icon + '</div></a><div role="tooltip" class="r-tip">' + esc(m.name) + '</div></li>';
+    }).join('') + '</ul>' +
+    '<div class="bottom"><a>' + HOME_RAIL + '</a></div>' +
+  '</div>';
+}
+
+function heading() {
+  var items = [
+    { label: 'Bracket Inspection', cls: 'lnk' },
+    { label: 'Recipe Management', cls: 'lnk' },
+    { label: 'Variant A', cls: 'dis' },
+    { label: 'Capture 1', cls: 'dis' },
+    { label: 'Module Configuration', cls: 'cur' }
+  ];
+  var chev = lucide(LU.chevronRight, 16);
+  return '<div class="heading"><div class="h1"><div class="h2">' +
+    '<nav aria-label="Breadcrumb" class="crumb">' +
+      '<a class="home" title="Go to Home"><span style="color:#6b7280">' + lucide(LU.home, 16) + '</span></a>' +
+      items.map(function (it) {
+        return '<span class="chev">' + chev + '</span><span class="it ' + it.cls + '" title="' + esc(it.label) + '"' + (it.cls === 'cur' ? ' aria-current="page"' : '') + '><span class="lb"><span>' + esc(it.label) + '</span></span></span>';
+      }).join('') +
+    '</nav></div></div><div></div></div>';
+}
+
+function checkbox(checked, disabled, attrs) {
+  return '<label class="cb' + (checked ? ' on' : '') + (disabled ? ' dis' : '') + '" ' + (attrs || '') + '><input type="checkbox"' + (checked ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' + (checked ? FA_CHECK : '') + '</label>';
+}
+
+function outputs() {
+  var none = !areas.some(function (a) { return a.active; });
+  return '<div class="outputs">' +
+    '<p>Select from the following masks which should be passed to the next module:</p>' +
+    (none && showInlineError ? '<div class="err">Please select at least 1 masked area to be passed from the output.</div>' : '') +
+    '<div class="list">' + areas.map(function (a, i) {
+      var name = (st.areas[a.key] || MaskedProto.defaults.areas[a.key]).name;
+      // Today: disabled={props.isConfigured} (false while MSK_1 is being set up). After: <Checkbox checked disabled /> like Search Area outputs.
+      return '<div class="row">' + checkbox(a.active, AFTER, AFTER ? '' : 'data-act="tick" data-i="' + i + '"') + '<label class="nm">' + esc(name) + '</label></div>';
+    }).join('') + '</div>' +
+  '</div>';
+}
+
+function finishDisabled() { return !areas.some(function (a) { return a.active; }); }
+
+function panel() {
+  var steps = ['Module Inputs', 'Module Setup', 'Module Outputs'];
+  var dis = finishDisabled();
+  return '<div class="module-configure-section">' +
+    '<div class="configure-header">' +
+      '<div style="display:flex;gap:6px;align-items:center">' + MODULE_ICON.replace('<svg ', '<svg style="height:20px;width:20px" ') +
+        '<div>3. Masking<span style="display:inline-flex;align-items:center;vertical-align:middle;margin-left:6px"><span class="tw"><span class="info-i" role="button" tabindex="0" aria-label="' + esc(TT.masking) + '" data-tip="' + esc(TT.masking) + '">' + lucide(LU.info, 16, 2.25) + '</span></span></span></div>' +
+      '</div>' +
+      '<span style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" data-act="close">' + CROSS + '</span>' +
+    '</div>' +
+    '<div class="configure-stepper">' + steps.map(function (s, i) {
+      return '<div><div' + (i === 2 ? ' style="font-weight:700"' : '') + '>' + s + '</div>' + (i < 2 ? '<div>&gt;</div>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<div class="configure-body">' +
+      '<div class="configuration" id="cfg">' + outputs() + '</div>' +
+      '<div class="ctl">' +
+        '<div class="tw" data-tip="Returns to the previous configuration step."><button type="button" class="btn btn-b" data-act="back">Back</button></div>' +
+        '<div class="tw"><div class="tw" data-tip="Saves this configuration and finishes setting up the module."><button type="button" class="btn btn-p" data-act="finish"' + (dis ? ' disabled' : '') + '>Finish</button></div></div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function tiles() {
+  return '<div class="konva-section"><div class="tiles-scroll"><div class="tiles">' +
+    areas.map(function (a) { return '<div class="tile"><canvas width="400" height="300" data-area="' + a.key + '"></canvas></div>'; }).join('') +
+  '</div></div></div>';
+}
+
+/* module tree (moduleWorkflow/index.tsx solve(): boxWidth 300, boxHeight 80, heightMultiplier 2.3) */
+var BW = 300, BH = 80, GAP_Y = 2.3 * BH;
+function tree() {
+  var h = '';
+  MODULES.forEach(function (m, i) {
+    var y = i * GAP_Y;
+    var bg = (!m.parentId || m.configured) ? 'white' : '#E7E7FF40';
+    var inner;
+    if (!m.parentId) {
+      inner = '<div class="master-node-content"><div class="mi"><div class="t">Master Image as main input to the workflow</div><div class="n" title="' + esc(m.name) + '">' + esc(m.name) + '</div></div>' +
+        '<span class="tw" style="position:absolute;top:-1px;right:0" data-tip="' + esc(TT.masterBusy) + '"><div class="master-menu-trigger master-menu-trigger-disabled" style="position:static">' + OPTIONS + '</div></span></div>';
+    } else {
+      inner = '<div class="module-node-edit"><div class="module-placeholder" title="' + esc(m.name) + '"><span class="nm">' + esc(m.name) + '</span>' +
+        MODULE_ICON.replace('<svg ', '<svg class="nameIcon" ') + '</div><div style="display:flex;align-items:center;gap:4px;padding-left:4px"></div></div>';
+    }
+    var status = !m.parentId ? '' : m.configured ? 'Configured module' : 'Configure the selected module';
+    h += '<div class="node-container" data-node="' + m.id + '" style="left:0;top:' + y + 'px;background-color:' + bg + '">' + inner +
+      '<div class="node-st" style="color:' + (m.configured ? '#23C16B' : '#B4B6B8') + '">' + status + '</div></div>';
+    // "+" for configured, non-leaf modules: right of the box when it has children, below it otherwise
+    var hasChild = MODULES.some(function (c) { return c.parentId === m.id; });
+    if (m.configured) {
+      var px = hasChild ? BW + 10 + 12 : BW / 2, py = hasChild ? BH / 2 : BH + 4 + 12;
+      h += '<svg class="plus" style="left:' + px + 'px;top:' + (y + py) + 'px" viewBox="-12 -12 24 24" overflow="visible"><circle r="12" fill="none" stroke="#ff4301" stroke-dasharray="2 4"/><path d="M0 6V-6M-6 0H6" stroke="#ff4301" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+  });
+  // arrows parent bottom-centre -> child top-centre - 8 (Konva Arrow pointerLength 4, pointerWidth 7, strokeWidth 2)
+  var arr = '';
+  MODULES.forEach(function (m, i) {
+    if (!m.parentId) return;
+    var y0 = (i - 1) * GAP_Y + BH, y1 = i * GAP_Y - 8, x = BW / 2;
+    arr += '<line x1="' + x + '" y1="' + y0 + '" x2="' + x + '" y2="' + y1 + '" stroke="#ff4301" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M' + x + ' ' + y1 + 'L' + (x - 3.5) + ' ' + (y1 - 4) + 'L' + (x + 3.5) + ' ' + (y1 - 4) + 'Z" fill="#ff4301" stroke="#ff4301" stroke-width="2" stroke-linecap="round"/>';
+  });
+  return '<div class="canvas-cover" id="cc"><div class="stage" id="stage"><svg style="position:absolute;left:0;top:0;overflow:visible" width="1" height="1">' + arr + '</svg>' + h + '</div></div>';
+}
+
+function footer() {
+  var unconf = MODULES.filter(function (m) { return !m.configured; }).map(function (m) { return m.name; });
+  var tools = [
+    ['Shortcut', TOOL.info, false], ['Fit to frame', TOOL.fit, false], ['Default Zoom', TOOL.one, false],
+    ['Rectangular Selection (Ctrl + 1)', TOOL.box, true], ['Polygon Selection (Ctrl + 2)', TOOL.poly, true],
+    ['Brush Tool', TOOL.brush, true], ['Line Tool (Ctrl + 3)', TOOL.line, true]
+  ];
+  return '<div class="footer">' +
+    '<div style="display:flex;gap:8px"><div class="tw" data-tip="Exit module configuration and return to the recipe."><button type="button" class="btn btn-b module-config-icon-button" data-act="exit">' + lucide(LU.x, 16) + '</button></div></div>' +
+    '<div class="footer-progress-center">' +
+      '<div class="footer-nav-side footer-nav-side-left"><div class="tw" data-tip="Go back to the previous configuration step."><button type="button" class="btn btn-b module-config-icon-button module-config-nav-button-disabled" disabled>' + lucide(LU.arrowLeft, 16) + '</button></div></div>' +
+      '<div class="progress-compact-container">' +
+        '<div class="progress-compact-bar">' +
+          '<div class="tw" data-tip="Inspection Workflow"><button type="button" class="progress-compact-dot progress-compact-dot-active"></button></div>' +
+          '<div class="tw" data-tip="Dataset Folders"><button type="button" class="progress-compact-dot progress-compact-dot-upcoming"></button></div>' +
+        '</div>' +
+        '<div class="progress-compact-summary"><span class="progress-compact-counter">1 of 2</span>' +
+          '<div class="progress-compact-dropdown"><div class="tw progress-compact-select-wrap" data-tip="' + esc(TT.stepWorkflow) + '" data-tip-pos="top-end"><select class="progress-compact-select"><option value="0" selected>Inspection Workflow</option><option value="1" disabled>Dataset Folders</option></select></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="footer-nav-side footer-nav-side-right"><div class="tw" data-tip-html="' + esc('<div><p>Un Configured Modules </p><ul>' + unconf.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>') + '"><button type="button" class="btn btn-b group module-config-icon-button module-config-nav-button-disabled" style="position:relative">' + lucide(LU.arrowRight, 16) + '</button></div></div>' +
+    '</div>' +
+    '<div class="canvas-control"><div style="display:flex"><ul class="acts">' + tools.map(function (t) {
+      return '<span style="position:relative"><div class="tw" data-tip="' + esc(t[0]) + '"><li class="' + (t[2] ? 'off' : '') + '">' + t[1] + '</li></div></span>';
+    }).join('') + '</ul></div></div>' +
+  '</div>';
+}
+
+/* ---------- render ---------- */
+var app = document.getElementById('app');
+function render() {
+  var cfg = document.getElementById('cfg');
+  var keep = cfg ? cfg.scrollTop : 0;
+  app.innerHTML = rail() +
+    '<div class="main"><div class="layout">' + heading() +
+      '<div class="step-content-container"><div class="area-cover"><div class="module-section">' +
+        tiles() + tree() + panel() +
+      '</div></div></div>' + footer() +
+    '</div></div>';
+  if (document.getElementById('cfg')) document.getElementById('cfg').scrollTop = keep;
+  placeStage();
+  watchPane();
+  drawTiles();
+}
+
+/* Stage: root box centred horizontally, its top 240px above the pane's middle (setStagePosition at 494-503),
+   nudged up just enough that MSK_1 sits fully in view (the stage is draggable in the real tree). */
+var pan = null, moved = false, ro = null;
+// Re-centre whenever the pane changes size, until the user has dragged or zoomed the stage.
+function watchPane() {
+  var cc = document.getElementById('cc');
+  if (!cc || !window.ResizeObserver) return;
+  if (ro) ro.disconnect();
+  ro = new ResizeObserver(function () { if (!moved) { pan = null; placeStage(); } });
+  ro.observe(cc);
+}
+function placeStage() {
+  var cc = document.getElementById('cc'), sg = document.getElementById('stage');
+  if (!cc || !sg) return;
+  if (!pan) {
+    var cw = cc.clientWidth, ch = cc.clientHeight;
+    var tx = cw / 2 - BW / 2, ty = ch / 2 - (BH / 2 + 200);
+    var bottom = ty + (MODULES.length - 1) * GAP_Y + BH;
+    var dy = Math.min(0, (ch - 24) - bottom);
+    dy = Math.max(dy, 16 - ty);
+    pan = { x: tx, y: ty + Math.min(0, dy), s: 1 };
+  }
+  sg.style.transform = 'translate(' + pan.x + 'px,' + pan.y + 'px) scale(' + pan.s + ')';
+}
+
+function drawTiles() {
+  if (!scene) return;
+  app.querySelectorAll('canvas[data-area]').forEach(function (cv) {
+    var a = st.areas[cv.getAttribute('data-area')] || MaskedProto.defaults.areas[cv.getAttribute('data-area')];
+    // Today: the whole master with the black layer over the whole picture (MaskThumbnail.tsx 59-80).
+    // After: only the base search area (SA_1) with the masked region black, letter-boxed the same way.
+    var src = AFTER ? MaskedProto.areaCanvas(scene, { mode: a.mode, crop: true })
+                    : MaskedProto.areaCanvas(scene, { mode: a.mode, crop: false, limitToArea: false });
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H);
+    var s = Math.min(W / src.width, H / src.height), sw = src.width * s, sh = src.height * s;
+    g.drawImage(src, (W - sw) / 2, (H - sh) / 2, sw, sh);
+  });
+}
+
+/* ---------- tooltip (shared/components/Tooltip.tsx: 150ms delay, top, flips/clamps to viewport) ---------- */
+var tipEl = null, tipTimer = null, tipFor = null;
+function hideTip() { clearTimeout(tipTimer); tipFor = null; if (tipEl) { tipEl.remove(); tipEl = null; } }
+function showTip(el) {
+  hideTip(); tipFor = el;
+  tipTimer = setTimeout(function () {
+    if (tipFor !== el || !document.body.contains(el)) return;
+    tipEl = document.createElement('div');
+    tipEl.className = 'tip'; tipEl.setAttribute('role', 'tooltip');
+    if (el.hasAttribute('data-tip-html')) tipEl.innerHTML = el.getAttribute('data-tip-html'); else tipEl.textContent = el.getAttribute('data-tip');
+    tipEl.style.visibility = 'hidden';
+    document.body.appendChild(tipEl);
+    var r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect(), G = 8, PAD = 8;
+    var top = r.top - G - t.height; if (top < PAD) top = r.bottom + G;
+    var left = el.getAttribute('data-tip-pos') === 'top-end' ? r.right + 16 - t.width : r.left + r.width / 2 - t.width / 2;
+    left = Math.min(Math.max(left, PAD), Math.max(innerWidth - PAD - t.width, PAD));
+    tipEl.style.top = top + 'px'; tipEl.style.left = left + 'px'; tipEl.style.visibility = 'visible';
+  }, 150);
+}
+document.addEventListener('mouseover', function (e) {
+  var el = e.target.closest && e.target.closest('[data-tip],[data-tip-html]');
+  if (el && el !== tipFor) showTip(el);
+  else if (!el && tipFor) hideTip();
+});
+document.addEventListener('mousedown', hideTip, true);
+
+/* ---------- interactions ---------- */
+app.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
+  var act = el.getAttribute('data-act');
+  if (act === 'tick') {
+    e.preventDefault();
+    var a = areas[+el.getAttribute('data-i')];
+    a.active = !a.active;
+    hideTip(); render();
+  } else if (act === 'finish') {
+    if (finishDisabled()) return;
+    if (MaskedProto.inShell()) MaskedProto.nav('vision-se-inputs');
+    else location.href = 'vision-shape-extractor.html?mode=' + MODE + '&state=inputs';
+  }
+});
+
+// The tree stage drags and wheel-zooms like the Konva Stage (scaleBy 1.08 around the pointer).
+var drag = null;
+app.addEventListener('mousedown', function (e) {
+  var cc = e.target.closest('#cc');
+  if (!cc || e.target.closest('.node-container,.plus') || !pan) return;
+  drag = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+  moved = true;
+  e.preventDefault();
+});
+window.addEventListener('mousemove', function (e) {
+  if (!drag) return;
+  pan.x = drag.px + e.clientX - drag.x; pan.y = drag.py + e.clientY - drag.y; placeStage();
+});
+window.addEventListener('mouseup', function () { drag = null; });
+app.addEventListener('wheel', function (e) {
+  var cc = e.target.closest('#cc');
+  if (!cc || !pan) return;
+  e.preventDefault();
+  moved = true;
+  var r = cc.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  var dir = e.deltaY > 0 ? -1 : 1; if (e.ctrlKey) dir = -dir;
+  var ns = dir > 0 ? pan.s * 1.08 : pan.s / 1.08;
+  pan.x = px - (px - pan.x) * ns / pan.s; pan.y = py - (py - pan.y) * ns / pan.s; pan.s = ns;
+  placeStage();
+}, { passive: false });
+
+MaskedProto.onState(function (s) { st = s; render(); });
+
+/* standalone Today | After switch */
+if (!MaskedProto.inShell()) {
+  var sw = document.createElement('div');
+  sw.className = 'mode-sw';
+  ['today', 'after'].forEach(function (m) {
+    var b = document.createElement('button');
+    b.textContent = m === 'today' ? 'Today' : 'After change';
+    if (m === MODE) b.className = 'on';
+    b.onclick = function () { var q = new URLSearchParams(location.search); q.set('mode', m); location.search = q.toString(); };
+    sw.appendChild(b);
+  });
+  document.body.appendChild(sw);
+}
+
+render();
+MaskedProto.loadScene().then(function (s) { scene = s; drawTiles(); });
+})();
+</script>
+</body>
+</html>

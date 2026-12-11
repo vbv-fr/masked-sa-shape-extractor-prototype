@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masked search areas and Shape Extractor — prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: Poppins, system-ui, sans-serif; background: #f4f5f7; color: #1f2328; }
+  .bar { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #fff; border-bottom: 1px solid #e3e5e8; }
+  .title { font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .steps { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
+  .group { display: flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid #e3e5e8; }
+  .group:first-child { border-left: 0; padding-left: 0; }
+  .glabel { font-size: 10px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; white-space: nowrap; }
+  .step { border: 1px solid transparent; background: none; font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: #374151; white-space: nowrap; }
+  .step:hover { background: #f1f2f4; }
+  .step .n { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: #e5e7eb; font-size: 11px; margin-right: 5px; }
+  .step.on { background: #fff1eb; border-color: #ff4301; color: #c2410c; font-weight: 500; }
+  .step.on .n { background: #ff4301; color: #fff; }
+  .toggle { display: flex; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; }
+  .toggle button { font: inherit; font-size: 12px; border: 0; background: #fff; padding: 6px 12px; cursor: pointer; color: #374151; }
+  .toggle button.on { background: #1f2328; color: #fff; }
+  .navbtn { font: inherit; font-size: 12px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  .navbtn:disabled { opacity: .4; cursor: default; }
+  .navbtn.primary { background: #ff4301; border-color: #ff4301; color: #fff; }
+  iframe { display: block; width: 100%; height: calc(100% - 52px); border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="title">Masked search areas</div>
+  <nav class="steps" id="steps"></nav>
+  <div class="toggle" id="toggle">
+    <button data-mode="today">Today</button>
+    <button data-mode="after">After change</button>
+  </div>
+  <button class="navbtn" id="back">Back</button>
+  <button class="navbtn primary" id="next">Next step</button>
+</div>
+<iframe id="screen" title="Screen"></iframe>
+<script>
+  var STEPS = [
+    { id: 'vision-masking-outputs', product: 'Vision', label: 'Masking outputs', file: 'vision-masking-outputs.html', state: '' },
+    { id: 'vision-se-inputs', product: 'Vision', label: 'SE inputs', file: 'vision-shape-extractor.html', state: 'inputs' },
+    { id: 'vision-se-setup', product: 'Vision', label: 'Generate Shape', file: 'vision-shape-extractor.html', state: 'setup' },
+    { id: 'edge-se-editor', product: 'Edge', label: 'SE editor', file: 'edge-shape-extractor.html', state: 'editor' },
+    { id: 'edge-se-missing', product: 'Edge', label: 'Mask picture missing', file: 'edge-shape-extractor.html', state: 'missing-mask' }
+  ];
+  var mode = new URLSearchParams(location.search).get('mode') === 'today' ? 'today' : 'after';
+  var current = 0;
+
+  function idx(id) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) return i; return -1; }
+
+  function renderNav() {
+    var el = document.getElementById('steps'); el.innerHTML = '';
+    var groups = {};
+    STEPS.forEach(function (s, i) {
+      if (!groups[s.product]) {
+        var g = document.createElement('div'); g.className = 'group';
+        var l = document.createElement('span'); l.className = 'glabel'; l.textContent = s.product;
+        g.appendChild(l); el.appendChild(g); groups[s.product] = g;
+      }
+      var b = document.createElement('button');
+      b.className = 'step' + (i === current ? ' on' : '');
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.label;
+      b.onclick = function () { go(i); };
+      groups[s.product].appendChild(b);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#toggle button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+    });
+    document.getElementById('back').disabled = current === 0;
+    document.getElementById('next').disabled = current === STEPS.length - 1;
+  }
+
+  function load() {
+    var s = STEPS[current];
+    var q = '?mode=' + mode + (s.state ? '&state=' + s.state : '');
+    document.getElementById('screen').src = s.file + q;
+    renderNav();
+  }
+
+  function go(i) {
+    if (i < 0 || i >= STEPS.length) return;
+    current = i;
+    if (location.hash !== '#' + STEPS[i].id) history.replaceState(null, '', location.pathname + location.search + '#' + STEPS[i].id);
+    load();
+  }
+
+  document.getElementById('back').onclick = function () { go(current - 1); };
+  document.getElementById('next').onclick = function () { go(current + 1); };
+  Array.prototype.forEach.call(document.querySelectorAll('#toggle button'), function (b) {
+    b.onclick = function () {
+      mode = b.getAttribute('data-mode');
+      history.replaceState(null, '', location.pathname + '?mode=' + mode + location.hash);
+      load();
+    };
+  });
+  window.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type === 'masked-sa-nav') { var i = idx(d.to); if (i >= 0) go(i); }
+  });
+  window.addEventListener('hashchange', function () {
+    var i = idx(location.hash.slice(1)); if (i >= 0 && i !== current) go(i);
+  });
+  var start = idx(location.hash.slice(1));
+  go(start >= 0 ? start : 0);
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "master": {
+    "w": 1600,
+    "h": 1200,
+    "file": "assets/master.jpg"
+  },
+  "searchArea": {
+    "name": "SA_1",
+    "x": 560,
+    "y": 330,
+    "w": 520,
+    "h": 520
+  },
+  "blob": {
+    "class": "Boss",
+    "index": 0,
+    "file": "assets/blob-boss.png",
+    "cx": 800,
+    "cy": 600,
+    "r": 170
+  },
+  "circleRegion": {
+    "cx": 800,
+    "cy": 600,
+    "rInner": 125,
+    "rOuter": 215
+  },
+  "note": "Synthetic sample picture; no client data"
+}
